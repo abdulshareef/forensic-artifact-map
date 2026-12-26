@@ -1,0 +1,28 @@
+name: Build mapping
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['data/**', 'tools/build.py', 'tests/command_status.json', '.github/workflows/build.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build from pinned official releases
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install -q pyyaml==6.0.3
+          curl -fsSL -o /tmp/attack.json https://raw.githubusercontent.com/mitre-attack/attack-stix-data/1a83e72713353005cd271abcf6a7ff18dae2e80f/enterprise-attack/enterprise-attack.json
+          curl -fsSL -o /tmp/atlas.yaml https://raw.githubusercontent.com/mitre-atlas/atlas-data/779ecb9dfec0bf7f1642e64d6e68196a326c69c8/dist/ATLAS-latest.yaml
+          /tmp/venv/bin/python tools/build.py /tmp/attack.json /tmp/atlas.yaml
+          python3 -B -m unittest discover -s tests
+      - name: Commit generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs mapping.csv mapping.json
+          git diff --cached --quiet || git commit -m "Build docs and mappings"
+          git push
